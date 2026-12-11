@@ -34,7 +34,7 @@ function dashboard(){
 }
 function profile(){
  const p=data.profile;
- $('view').innerHTML='<section class="panel"><h2>Internship profile</h2><form id="profileForm"><div class="grid">'+field('company','Company',p.company,'text',true)+field('position','Position',p.position,'text',true)+field('department','Department',p.department)+field('supervisor','Supervisor',p.supervisor)+field('start','Start date',p.start,'date')+field('end','End date',p.end,'date')+'</div><button class="primary">Save profile</button></form></section>';
+ $('view').innerHTML='<section class="panel"><h2>Internship profile</h2><form id="profileForm"><div class="grid">'+field('studentName','Student name (for PDF)',p.studentName)+field('studentId','Student ID (for PDF)',p.studentId)+field('school','School (for PDF)',p.school)+field('company','Company',p.company,'text',true)+field('position','Position',p.position,'text',true)+field('department','Department',p.department)+field('supervisor','Supervisor',p.supervisor)+field('start','Start date',p.start,'date')+field('end','End date',p.end,'date')+'</div><button class="primary">Save profile</button></form></section>';
  $('profileForm').onsubmit=e=>{e.preventDefault();const p=Object.fromEntries(new FormData(e.target));if(p.start&&p.end&&p.end<p.start){notify('End date must be on or after start date.');return}data.profile=p;save();render();notify('Internship profile saved.')};
 }
 function editLog(log){
@@ -68,13 +68,43 @@ function draft(start){
  const entries=data.logs.filter(l=>l.date>=start&&l.date<=endWeek(start)).sort((a,b)=>a.date.localeCompare(b.date));
  return entries.length?'Weekly internship log · '+start+' to '+endWeek(start)+'\n\n'+entries.map(l=>l.date+'\nWork completed\n'+l.work+(l.learned?'\nLearning\n'+l.learned:'')+(l.challenge?'\nChallenges\n'+l.challenge:'')+(l.solution?'\nSolutions\n'+l.solution:'')+(l.next?'\nNext steps\n'+l.next:'')).join('\n\n'):'';
 }
+function printWeeklyLogbook(){
+ const content = $('draft').value.trim();
+ if (!content) {
+  notify('Add some text to your weekly draft before exporting.');
+  $('draft').focus();
+  return;
+ }
+ const p = data.profile;
+ const details = [
+  ['Student', p.studentName], ['Student ID', p.studentId], ['School', p.school],
+  ['Company', p.company], ['Position', p.position], ['Department', p.department],
+  ['Supervisor', p.supervisor]
+ ].filter(([, value]) => value && value.trim());
+ $('weekly-print').innerHTML = '<h1>Weekly internship logbook</h1>'+
+  '<p class="print-period">'+esc(week)+' to '+esc(endWeek(week))+'</p>'+
+  (details.length ? '<dl>'+details.map(([label, value]) =>
+    '<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>' : '')+
+  '<div class="print-draft">'+esc(content)+'</div>';
+ document.body.classList.add('printing-week');
+ const originalTitle = document.title;
+ document.title = 'InternTrack-Weekly-Logbook-'+week;
+ try {
+  window.print();
+ } finally {
+  document.title = originalTitle;
+  document.body.classList.remove('printing-week');
+  $('weekly-print').textContent = '';
+ }
+}
 function weekly(){
  const entries=data.logs.filter(l=>l.date>=week&&l.date<=endWeek(week));
- $('view').innerHTML='<section class="panel"><div class="row"><h2>Weekly logbook</h2><span class="pill">'+entries.length+' source entries</span></div><label>Choose a date in the week<input id="week" type="date" value="'+week+'"></label><p class="muted">'+week+' to '+endWeek(week)+'. Build a draft from daily entries, then edit the wording for your school logbook.</p><div class="actions"><button id="generate">Build from daily logs</button></div><label>Editable weekly draft<textarea class="draft" id="draft">'+esc(data.weeks[week]||'')+'</textarea></label><div class="actions"><button class="primary" id="saveWeek">Save draft</button><button id="copyWeek">Copy draft</button></div></section>';
+ $('view').innerHTML='<section class="panel"><div class="row"><h2>Weekly logbook</h2><span class="pill">'+entries.length+' source entries</span></div><label>Choose a date in the week<input id="week" type="date" value="'+week+'"></label><p class="muted">'+week+' to '+endWeek(week)+'. Build a draft from daily entries, then edit the wording for your school logbook.</p><div class="actions"><button id="generate">Build from daily logs</button></div><label>Editable weekly draft<textarea class="draft" id="draft">'+esc(data.weeks[week]||'')+'</textarea></label><div class="actions"><button class="primary" id="saveWeek">Save draft</button><button id="copyWeek">Copy draft</button><button id="printWeek">Print / Save as PDF</button></div><small>Export the current text and the details saved in Internship profile.</small></section>';
  $('week').onchange=e=>{if(e.target.value){week=monday(e.target.value);render()}};
  $('generate').onclick=()=>{if(!entries.length){notify('Add daily entries for this week first.');return}if($('draft').value.trim()&&!confirm('Replace the current text with a fresh draft from daily logs?'))return;$('draft').value=draft(week);notify('Draft assembled. Edit it before saving or copying.')};
  $('saveWeek').onclick=()=>{data.weeks[week]=$('draft').value;save();notify('Weekly draft saved.')};
  $('copyWeek').onclick=()=>copy($('draft').value);
+ $('printWeek').onclick=printWeeklyLogbook;
 }
 async function copy(value){if(!value.trim()){notify('Add some text first.');return}try{await navigator.clipboard.writeText(value);notify('Copied to clipboard.')}catch{openForm('Copy this text',text('copy','Select and copy',value),()=>{});document.querySelector('#fields textarea').select();notify('Press Ctrl+C or Command+C to copy.')}}
 function editTask(t,app=''){
